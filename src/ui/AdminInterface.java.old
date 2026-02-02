@@ -1,0 +1,838 @@
+package ui;
+
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Scene;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.stage.Stage;
+import models.*;
+import services.*;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+
+/**
+ * Interface admin pour le système de réservation
+ * 
+ * @author Groupe X - S5 IIAA
+ * @version 1.0
+ */
+public class AdminInterface {
+    
+    private Stage stage;
+    private GestionnaireClient gestionnaireClient;
+    private GestionnaireReservation gestionnaireReservation;
+    private GestionnaireUtilisateur gestionnaireUtilisateur;
+    private BorderPane mainLayout;
+    
+    public AdminInterface(Stage stage, GestionnaireClient gc, GestionnaireReservation gr, GestionnaireUtilisateur gu) {
+        this.stage = stage;
+        this.gestionnaireClient = gc;
+        this.gestionnaireReservation = gr;
+        this.gestionnaireUtilisateur = gu;
+    }
+    
+    /**
+     * Afficher l'interface admin
+     */
+    public void afficher() {
+        mainLayout = new BorderPane();
+        mainLayout.setPadding(new Insets(10));
+        
+        // Barre de navigation
+        mainLayout.setTop(creerBarreNavigation());
+        
+        // Page d'accueil
+        mainLayout.setCenter(creerPageAccueil());
+        
+        Scene scene = new Scene(mainLayout, 1200, 750);
+        try {
+            scene.getStylesheets().add(getClass().getResource("/css/style.css").toExternalForm());
+        } catch (Exception e) {
+            // Style CSS non trouvé
+        }
+        
+        stage.setTitle("Espace Admin - Système de Réservation");
+        stage.setScene(scene);
+        stage.show();
+    }
+    
+    /**
+     * Créer la barre de navigation
+     */
+    private HBox creerBarreNavigation() {
+        HBox navbar = new HBox(15);
+        navbar.setPadding(new Insets(10));
+        navbar.setAlignment(Pos.CENTER_LEFT);
+        navbar.setStyle("-fx-background-color: #34495e; -fx-background-radius: 5;");
+        
+        Label titre = new Label("🔧 Espace Administrateur");
+        titre.setFont(Font.font("Arial", FontWeight.BOLD, 18));
+        titre.setStyle("-fx-text-fill: white;");
+        
+        Button btnAccueil = new Button("🏠 Accueil");
+        btnAccueil.setOnAction(e -> mainLayout.setCenter(creerPageAccueil()));
+        styleButton(btnAccueil, "#3498db");
+        
+        Button btnAjouterVol = new Button("✈️ Ajouter Vol");
+        btnAjouterVol.setOnAction(e -> mainLayout.setCenter(creerPageAjoutVol()));
+        styleButton(btnAjouterVol, "#27ae60");
+        
+        Button btnAjouterHotel = new Button("🏨 Ajouter Hôtel");
+        btnAjouterHotel.setOnAction(e -> mainLayout.setCenter(creerPageAjoutHotel()));
+        styleButton(btnAjouterHotel, "#27ae60");
+        
+        Button btnAjouterEvent = new Button("🎫 Ajouter Événement");
+        btnAjouterEvent.setOnAction(e -> mainLayout.setCenter(creerPageAjoutEvenement()));
+        styleButton(btnAjouterEvent, "#27ae60");
+        
+        Button btnReservations = new Button("📋 Réservations");
+        btnReservations.setOnAction(e -> mainLayout.setCenter(creerPageReservations()));
+        styleButton(btnReservations, "#e67e22");
+        
+        Button btnClients = new Button("👥 Clients");
+        btnClients.setOnAction(e -> mainLayout.setCenter(creerPageClients()));
+        styleButton(btnClients, "#9b59b6");
+        
+        Label lblAdmin = new Label("👤 Admin");
+        lblAdmin.setStyle("-fx-text-fill: white; -fx-font-weight: bold;");
+        
+        Button btnDeconnexion = new Button("🚪 Déconnexion");
+        btnDeconnexion.setOnAction(e -> deconnecter());
+        styleButton(btnDeconnexion, "#c0392b");
+        
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        
+        navbar.getChildren().addAll(titre, btnAccueil, btnAjouterVol, btnAjouterHotel, 
+                                    btnAjouterEvent, btnReservations, btnClients, spacer, 
+                                    lblAdmin, btnDeconnexion);
+        
+        return navbar;
+    }
+    
+    /**
+     * Style pour les boutons
+     */
+    private void styleButton(Button btn, String color) {
+        btn.setStyle("-fx-background-color: " + color + "; -fx-text-fill: white; " +
+                    "-fx-font-weight: bold; -fx-background-radius: 5; -fx-padding: 8 15;");
+        btn.setOnMouseEntered(e -> btn.setStyle("-fx-background-color: derive(" + color + ", -20%); " +
+                                                "-fx-text-fill: white; -fx-font-weight: bold; " +
+                                                "-fx-background-radius: 5; -fx-padding: 8 15;"));
+        btn.setOnMouseExited(e -> btn.setStyle("-fx-background-color: " + color + "; -fx-text-fill: white; " +
+                                               "-fx-font-weight: bold; -fx-background-radius: 5; -fx-padding: 8 15;"));
+    }
+    
+    /**
+     * Page d'accueil
+     */
+    private VBox creerPageAccueil() {
+        VBox page = new VBox(20);
+        page.setPadding(new Insets(20));
+        page.setAlignment(Pos.TOP_CENTER);
+        
+        Label titre = new Label("Tableau de Bord Administrateur");
+        titre.setFont(Font.font("Arial", FontWeight.BOLD, 28));
+        
+        // Statistiques
+        HBox stats = new HBox(20);
+        stats.setAlignment(Pos.CENTER);
+        
+        VBox statClients = creerStatBox("👥 Clients", 
+                                        String.valueOf(gestionnaireClient.getTousLesClients().size()));
+        VBox statReservations = creerStatBox("📊 Réservations", 
+                                            String.valueOf(gestionnaireReservation.getToutesLesReservations().size()));
+        VBox statPayees = creerStatBox("✅ Payées", 
+                                      String.valueOf(gestionnaireReservation.getReservationsParStatut(StatutReservation.PAYEE).size()));
+        VBox statRevenu = creerStatBox("💰 Revenu Total", 
+                                      String.format("%.0f FCFA", calculerRevenuTotal()));
+        
+        stats.getChildren().addAll(statClients, statReservations, statPayees, statRevenu);
+        
+        // Actions rapides
+        Label lblActions = new Label("⚡ Actions Rapides");
+        lblActions.setFont(Font.font("Arial", FontWeight.BOLD, 20));
+        
+        GridPane actions = new GridPane();
+        actions.setHgap(15);
+        actions.setVgap(15);
+        actions.setAlignment(Pos.CENTER);
+        
+        Button btnAjouterVol = creerBoutonAction("✈️ Ajouter Vol", "#3498db");
+        btnAjouterVol.setOnAction(e -> mainLayout.setCenter(creerPageAjoutVol()));
+        
+        Button btnAjouterTrain = creerBoutonAction("🚄 Ajouter Train", "#16a085");
+        btnAjouterTrain.setOnAction(e -> mainLayout.setCenter(creerPageAjoutTrain()));
+        
+        Button btnAjouterBus = creerBoutonAction("🚌 Ajouter Bus", "#f39c12");
+        btnAjouterBus.setOnAction(e -> mainLayout.setCenter(creerPageAjoutBus()));
+        
+        Button btnAjouterHotel = creerBoutonAction("🏨 Ajouter Hôtel", "#27ae60");
+        btnAjouterHotel.setOnAction(e -> mainLayout.setCenter(creerPageAjoutHotel()));
+        
+        Button btnAjouterEvent = creerBoutonAction("🎫 Ajouter Événement", "#e74c3c");
+        btnAjouterEvent.setOnAction(e -> mainLayout.setCenter(creerPageAjoutEvenement()));
+        
+        Button btnVoirReservations = creerBoutonAction("📋 Voir Réservations", "#9b59b6");
+        btnVoirReservations.setOnAction(e -> mainLayout.setCenter(creerPageReservations()));
+        
+        actions.add(btnAjouterVol, 0, 0);
+        actions.add(btnAjouterTrain, 1, 0);
+        actions.add(btnAjouterBus, 2, 0);
+        actions.add(btnAjouterHotel, 0, 1);
+        actions.add(btnAjouterEvent, 1, 1);
+        actions.add(btnVoirReservations, 2, 1);
+        
+        page.getChildren().addAll(titre, stats, new Separator(), lblActions, actions);
+        
+        return page;
+    }
+    
+    /**
+     * Créer une boîte de statistique
+     */
+    private VBox creerStatBox(String label, String value) {
+        VBox box = new VBox(5);
+        box.setAlignment(Pos.CENTER);
+        box.setPadding(new Insets(15));
+        box.setStyle("-fx-background-color: #ecf0f1; -fx-background-radius: 10; -fx-border-color: #bdc3c7; -fx-border-radius: 10;");
+        box.setPrefWidth(220);
+        
+        Label lblValue = new Label(value);
+        lblValue.setFont(Font.font("Arial", FontWeight.BOLD, 28));
+        lblValue.setStyle("-fx-text-fill: #2c3e50;");
+        
+        Label lblLabel = new Label(label);
+        lblLabel.setFont(Font.font("Arial", 14));
+        lblLabel.setStyle("-fx-text-fill: #7f8c8d;");
+        
+        box.getChildren().addAll(lblValue, lblLabel);
+        
+        return box;
+    }
+    
+    /**
+     * Créer un bouton d'action
+     */
+    private Button creerBoutonAction(String text, String color) {
+        Button btn = new Button(text);
+        btn.setPrefSize(200, 80);
+        btn.setStyle("-fx-background-color: " + color + "; -fx-text-fill: white; " +
+                    "-fx-font-size: 14; -fx-font-weight: bold; -fx-background-radius: 10;");
+        btn.setOnMouseEntered(e -> {
+            btn.setStyle("-fx-background-color: derive(" + color + ", -20%); -fx-text-fill: white; " +
+                        "-fx-font-size: 14; -fx-font-weight: bold; -fx-background-radius: 10;");
+            btn.setScaleX(1.05);
+            btn.setScaleY(1.05);
+        });
+        btn.setOnMouseExited(e -> {
+            btn.setStyle("-fx-background-color: " + color + "; -fx-text-fill: white; " +
+                        "-fx-font-size: 14; -fx-font-weight: bold; -fx-background-radius: 10;");
+            btn.setScaleX(1.0);
+            btn.setScaleY(1.0);
+        });
+        return btn;
+    }
+    
+    /**
+     * Calculer le revenu total
+     */
+    private double calculerRevenuTotal() {
+        return gestionnaireReservation.getReservationsParStatut(StatutReservation.PAYEE).stream()
+            .mapToDouble(Reservation::getMontantTotal)
+            .sum();
+    }
+    
+    /**
+     * Page d'ajout de vol
+     */
+    private ScrollPane creerPageAjoutVol() {
+        VBox page = new VBox(15);
+        page.setPadding(new Insets(20));
+        page.setMaxWidth(600);
+        
+        Label titre = new Label("✈️ Ajouter un Vol");
+        titre.setFont(Font.font("Arial", FontWeight.BOLD, 24));
+        
+        GridPane form = new GridPane();
+        form.setHgap(10);
+        form.setVgap(15);
+        
+        // Sélection client
+        Label lblClient = new Label("Client:");
+        ComboBox<Client> cboClient = new ComboBox<>();
+        cboClient.getItems().addAll(gestionnaireClient.getTousLesClients());
+        cboClient.setPromptText("Sélectionner un client");
+        cboClient.setPrefWidth(300);
+        
+        // Informations du vol
+        Label lblCompagnie = new Label("Compagnie:");
+        TextField txtCompagnie = new TextField();
+        txtCompagnie.setPromptText("Air France");
+        
+        Label lblNumVol = new Label("Numéro de vol:");
+        TextField txtNumVol = new TextField();
+        txtNumVol.setPromptText("AF123");
+        
+        Label lblDepart = new Label("Ville de départ:");
+        TextField txtDepart = new TextField();
+        txtDepart.setPromptText("Paris");
+        
+        Label lblArrivee = new Label("Ville d'arrivée:");
+        TextField txtArrivee = new TextField();
+        txtArrivee.setPromptText("New York");
+        
+        Label lblDateHeure = new Label("Date/Heure départ:");
+        DatePicker dateDepart = new DatePicker();
+        TextField txtHeureDepart = new TextField();
+        txtHeureDepart.setPromptText("HH:MM");
+        txtHeureDepart.setPrefWidth(80);
+        HBox boxDateDepart = new HBox(5, dateDepart, txtHeureDepart);
+        
+        Label lblDateHeureFin = new Label("Date/Heure arrivée:");
+        DatePicker dateFin = new DatePicker();
+        TextField txtHeureFin = new TextField();
+        txtHeureFin.setPromptText("HH:MM");
+        txtHeureFin.setPrefWidth(80);
+        HBox boxDateFin = new HBox(5, dateFin, txtHeureFin);
+        
+        Label lblClasse = new Label("Classe:");
+        ComboBox<String> cboClasse = new ComboBox<>();
+        cboClasse.getItems().addAll("ECONOMIQUE", "AFFAIRES", "PREMIERE");
+        cboClasse.setValue("ECONOMIQUE");
+        
+        Label lblBagages = new Label("Bagages inclus:");
+        CheckBox chkBagages = new CheckBox();
+        
+        Label lblPrix = new Label("Prix de base:");
+        TextField txtPrix = new TextField();
+        txtPrix.setPromptText("50000");
+        
+        form.add(lblClient, 0, 0);
+        form.add(cboClient, 1, 0);
+        form.add(lblCompagnie, 0, 1);
+        form.add(txtCompagnie, 1, 1);
+        form.add(lblNumVol, 0, 2);
+        form.add(txtNumVol, 1, 2);
+        form.add(lblDepart, 0, 3);
+        form.add(txtDepart, 1, 3);
+        form.add(lblArrivee, 0, 4);
+        form.add(txtArrivee, 1, 4);
+        form.add(lblDateHeure, 0, 5);
+        form.add(boxDateDepart, 1, 5);
+        form.add(lblDateHeureFin, 0, 6);
+        form.add(boxDateFin, 1, 6);
+        form.add(lblClasse, 0, 7);
+        form.add(cboClasse, 1, 7);
+        form.add(lblBagages, 0, 8);
+        form.add(chkBagages, 1, 8);
+        form.add(lblPrix, 0, 9);
+        form.add(txtPrix, 1, 9);
+        
+        Button btnAjouter = new Button("✅ Créer la Réservation");
+        styleButton(btnAjouter, "#27ae60");
+        btnAjouter.setPrefWidth(200);
+        btnAjouter.setOnAction(e -> {
+            try {
+                if (cboClient.getValue() == null) {
+                    afficherErreur("Veuillez sélectionner un client");
+                    return;
+                }
+                
+                // Créer la réservation de vol
+                LocalDateTime dateD = LocalDateTime.of(dateDepart.getValue(), 
+                    java.time.LocalTime.parse(txtHeureDepart.getText()));
+                LocalDateTime dateF = LocalDateTime.of(dateFin.getValue(),
+                    java.time.LocalTime.parse(txtHeureFin.getText()));
+                
+                ReservationVol vol = new ReservationVol(
+                    gestionnaireReservation.getProchainId(),
+                    cboClient.getValue(),
+                    dateD, dateF,
+                    txtDepart.getText(),
+                    txtArrivee.getText(),
+                    1, // nombre de places
+                    txtNumVol.getText(),
+                    txtCompagnie.getText(),
+                    cboClasse.getValue()
+                );
+                
+                gestionnaireReservation.creerReservation(vol);
+                afficherSucces("Vol ajouté avec succès!");
+                
+                // Réinitialiser le formulaire
+                txtCompagnie.clear();
+                txtNumVol.clear();
+                txtDepart.clear();
+                txtArrivee.clear();
+                txtPrix.clear();
+                
+            } catch (Exception ex) {
+                afficherErreur("Erreur: " + ex.getMessage());
+            }
+        });
+        
+        page.getChildren().addAll(titre, new Separator(), form, btnAjouter);
+        
+        ScrollPane scroll = new ScrollPane(page);
+        scroll.setFitToWidth(true);
+        return scroll;
+    }
+    
+    /**
+     * Page d'ajout de train
+     */
+    private ScrollPane creerPageAjoutTrain() {
+        VBox page = new VBox(15);
+        page.setPadding(new Insets(20));
+        
+        Label titre = new Label("🚄 Ajouter un Train");
+        titre.setFont(Font.font("Arial", FontWeight.BOLD, 24));
+        
+        Label lblInfo = new Label("Fonctionnalité à implémenter");
+        lblInfo.setStyle("-fx-text-fill: #7f8c8d;");
+        
+        page.getChildren().addAll(titre, lblInfo);
+        
+        ScrollPane scroll = new ScrollPane(page);
+        scroll.setFitToWidth(true);
+        return scroll;
+    }
+    
+    /**
+     * Page d'ajout de bus
+     */
+    private ScrollPane creerPageAjoutBus() {
+        VBox page = new VBox(15);
+        page.setPadding(new Insets(20));
+        
+        Label titre = new Label("🚌 Ajouter un Bus");
+        titre.setFont(Font.font("Arial", FontWeight.BOLD, 24));
+        
+        Label lblInfo = new Label("Fonctionnalité à implémenter");
+        lblInfo.setStyle("-fx-text-fill: #7f8c8d;");
+        
+        page.getChildren().addAll(titre, lblInfo);
+        
+        ScrollPane scroll = new ScrollPane(page);
+        scroll.setFitToWidth(true);
+        return scroll;
+    }
+    
+    /**
+     * Page d'ajout d'hôtel
+     */
+    private ScrollPane creerPageAjoutHotel() {
+        VBox page = new VBox(15);
+        page.setPadding(new Insets(20));
+        page.setMaxWidth(600);
+        
+        Label titre = new Label("🏨 Ajouter un Hôtel");
+        titre.setFont(Font.font("Arial", FontWeight.BOLD, 24));
+        
+        GridPane form = new GridPane();
+        form.setHgap(10);
+        form.setVgap(15);
+        
+        // Sélection client
+        Label lblClient = new Label("Client:");
+        ComboBox<Client> cboClient = new ComboBox<>();
+        cboClient.getItems().addAll(gestionnaireClient.getTousLesClients());
+        cboClient.setPromptText("Sélectionner un client");
+        cboClient.setPrefWidth(300);
+        
+        // Informations de l'hôtel
+        Label lblNom = new Label("Nom de l'hôtel:");
+        TextField txtNom = new TextField();
+        txtNom.setPromptText("Hôtel Ivoire");
+        
+        Label lblVille = new Label("Ville:");
+        TextField txtVille = new TextField();
+        txtVille.setPromptText("Abidjan");
+        
+        Label lblTypeChambre = new Label("Type de chambre:");
+        ComboBox<String> cboType = new ComboBox<>();
+        cboType.getItems().addAll("SIMPLE", "DOUBLE", "SUITE");
+        cboType.setValue("SIMPLE");
+        
+        Label lblNbChambres = new Label("Nombre de chambres:");
+        Spinner<Integer> spnChambres = new Spinner<>(1, 10, 1);
+        
+        Label lblEtoiles = new Label("Nombre d'étoiles:");
+        Spinner<Integer> spnEtoiles = new Spinner<>(1, 5, 3);
+        
+        Label lblPetitDej = new Label("Petit-déjeuner inclus:");
+        CheckBox chkPetitDej = new CheckBox();
+        
+        Label lblDateDebut = new Label("Date d'arrivée:");
+        DatePicker dateDebut = new DatePicker();
+        
+        Label lblDateFin = new Label("Date de départ:");
+        DatePicker dateFin = new DatePicker();
+        
+        form.add(lblClient, 0, 0);
+        form.add(cboClient, 1, 0);
+        form.add(lblNom, 0, 1);
+        form.add(txtNom, 1, 1);
+        form.add(lblVille, 0, 2);
+        form.add(txtVille, 1, 2);
+        form.add(lblTypeChambre, 0, 3);
+        form.add(cboType, 1, 3);
+        form.add(lblNbChambres, 0, 4);
+        form.add(spnChambres, 1, 4);
+        form.add(lblEtoiles, 0, 5);
+        form.add(spnEtoiles, 1, 5);
+        form.add(lblPetitDej, 0, 6);
+        form.add(chkPetitDej, 1, 6);
+        form.add(lblDateDebut, 0, 7);
+        form.add(dateDebut, 1, 7);
+        form.add(lblDateFin, 0, 8);
+        form.add(dateFin, 1, 8);
+        
+        Button btnAjouter = new Button("✅ Créer la Réservation");
+        styleButton(btnAjouter, "#27ae60");
+        btnAjouter.setPrefWidth(200);
+        btnAjouter.setOnAction(e -> {
+            try {
+                if (cboClient.getValue() == null) {
+                    afficherErreur("Veuillez sélectionner un client");
+                    return;
+                }
+                
+                LocalDateTime dateD = dateDebut.getValue().atStartOfDay();
+                LocalDateTime dateF = dateFin.getValue().atStartOfDay();
+                
+                ReservationHotel hotel = new ReservationHotel(
+                    gestionnaireReservation.getProchainId(),
+                    cboClient.getValue(),
+                    dateD, dateF,
+                    txtNom.getText(),
+                    txtVille.getText(),
+                    cboType.getValue(),
+                    spnChambres.getValue(),
+                    chkPetitDej.isSelected(),
+                    spnEtoiles.getValue()
+                );
+                
+                gestionnaireReservation.creerReservation(hotel);
+                afficherSucces("Hôtel ajouté avec succès!");
+                
+                // Réinitialiser le formulaire
+                txtNom.clear();
+                txtVille.clear();
+                
+            } catch (Exception ex) {
+                afficherErreur("Erreur: " + ex.getMessage());
+            }
+        });
+        
+        page.getChildren().addAll(titre, new Separator(), form, btnAjouter);
+        
+        ScrollPane scroll = new ScrollPane(page);
+        scroll.setFitToWidth(true);
+        return scroll;
+    }
+    
+    /**
+     * Page d'ajout d'événement
+     */
+    private ScrollPane creerPageAjoutEvenement() {
+        VBox page = new VBox(15);
+        page.setPadding(new Insets(20));
+        page.setMaxWidth(600);
+        
+        Label titre = new Label("🎫 Ajouter un Événement");
+        titre.setFont(Font.font("Arial", FontWeight.BOLD, 24));
+        
+        GridPane form = new GridPane();
+        form.setHgap(10);
+        form.setVgap(15);
+        
+        // Sélection client
+        Label lblClient = new Label("Client:");
+        ComboBox<Client> cboClient = new ComboBox<>();
+        cboClient.getItems().addAll(gestionnaireClient.getTousLesClients());
+        cboClient.setPromptText("Sélectionner un client");
+        cboClient.setPrefWidth(300);
+        
+        // Informations de l'événement
+        Label lblNom = new Label("Nom de l'événement:");
+        TextField txtNom = new TextField();
+        txtNom.setPromptText("Concert Rock");
+        
+        Label lblLieu = new Label("Lieu:");
+        TextField txtLieu = new TextField();
+        txtLieu.setPromptText("Palais de la Culture");
+        
+        Label lblType = new Label("Type d'événement:");
+        ComboBox<String> cboType = new ComboBox<>();
+        cboType.getItems().addAll("CONCERT", "CONFERENCE", "SPECTACLE", "SPORT");
+        cboType.setValue("CONCERT");
+        
+        Label lblNbBillets = new Label("Nombre de billets:");
+        Spinner<Integer> spnBillets = new Spinner<>(1, 100, 1);
+        
+        Label lblCategorie = new Label("Catégorie:");
+        ComboBox<String> cboCategorie = new ComboBox<>();
+        cboCategorie.getItems().addAll("VIP", "NORMAL", "ECONOMIQUE");
+        cboCategorie.setValue("NORMAL");
+        
+        Label lblPrix = new Label("Prix unitaire:");
+        TextField txtPrix = new TextField();
+        txtPrix.setPromptText("5000");
+        
+        Label lblDate = new Label("Date de l'événement:");
+        DatePicker dateEvent = new DatePicker();
+        TextField txtHeure = new TextField();
+        txtHeure.setPromptText("HH:MM");
+        txtHeure.setPrefWidth(80);
+        HBox boxDate = new HBox(5, dateEvent, txtHeure);
+        
+        form.add(lblClient, 0, 0);
+        form.add(cboClient, 1, 0);
+        form.add(lblNom, 0, 1);
+        form.add(txtNom, 1, 1);
+        form.add(lblLieu, 0, 2);
+        form.add(txtLieu, 1, 2);
+        form.add(lblType, 0, 3);
+        form.add(cboType, 1, 3);
+        form.add(lblNbBillets, 0, 4);
+        form.add(spnBillets, 1, 4);
+        form.add(lblCategorie, 0, 5);
+        form.add(cboCategorie, 1, 5);
+        form.add(lblPrix, 0, 6);
+        form.add(txtPrix, 1, 6);
+        form.add(lblDate, 0, 7);
+        form.add(boxDate, 1, 7);
+        
+        Button btnAjouter = new Button("✅ Créer la Réservation");
+        styleButton(btnAjouter, "#27ae60");
+        btnAjouter.setPrefWidth(200);
+        btnAjouter.setOnAction(e -> {
+            try {
+                if (cboClient.getValue() == null) {
+                    afficherErreur("Veuillez sélectionner un client");
+                    return;
+                }
+                
+                LocalDateTime dateD = LocalDateTime.of(dateEvent.getValue(),
+                    java.time.LocalTime.parse(txtHeure.getText()));
+                LocalDateTime dateF = dateD.plusHours(3); // Durée par défaut de 3h
+                
+                ReservationEvenement event = new ReservationEvenement(
+                    gestionnaireReservation.getProchainId(),
+                    cboClient.getValue(),
+                    dateD, dateF,
+                    txtNom.getText(),
+                    txtLieu.getText(),
+                    cboType.getValue(),
+                    spnBillets.getValue(),
+                    cboCategorie.getValue(),
+                    Double.parseDouble(txtPrix.getText())
+                );
+                
+                gestionnaireReservation.creerReservation(event);
+                afficherSucces("Événement ajouté avec succès!");
+                
+                // Réinitialiser le formulaire
+                txtNom.clear();
+                txtLieu.clear();
+                txtPrix.clear();
+                
+            } catch (Exception ex) {
+                afficherErreur("Erreur: " + ex.getMessage());
+            }
+        });
+        
+        page.getChildren().addAll(titre, new Separator(), form, btnAjouter);
+        
+        ScrollPane scroll = new ScrollPane(page);
+        scroll.setFitToWidth(true);
+        return scroll;
+    }
+    
+    /**
+     * Page des réservations
+     */
+    private ScrollPane creerPageReservations() {
+        VBox page = new VBox(15);
+        page.setPadding(new Insets(20));
+        
+        Label titre = new Label("📋 Toutes les Réservations");
+        titre.setFont(Font.font("Arial", FontWeight.BOLD, 24));
+        
+        List<Reservation> reservations = gestionnaireReservation.getToutesLesReservations();
+        
+        if (reservations.isEmpty()) {
+            Label lblVide = new Label("Aucune réservation");
+            lblVide.setStyle("-fx-text-fill: #7f8c8d; -fx-font-size: 16;");
+            page.getChildren().addAll(titre, lblVide);
+        } else {
+            page.getChildren().add(titre);
+            
+            for (Reservation reservation : reservations) {
+                VBox card = creerCarteReservation(reservation);
+                page.getChildren().add(card);
+            }
+        }
+        
+        ScrollPane scroll = new ScrollPane(page);
+        scroll.setFitToWidth(true);
+        return scroll;
+    }
+    
+    /**
+     * Créer une carte de réservation
+     */
+    private VBox creerCarteReservation(Reservation reservation) {
+        VBox card = new VBox(10);
+        card.setPadding(new Insets(15));
+        card.setStyle("-fx-background-color: white; -fx-border-color: #bdc3c7; " +
+                     "-fx-border-radius: 10; -fx-background-radius: 10;");
+        
+        HBox header = new HBox(10);
+        header.setAlignment(Pos.CENTER_LEFT);
+        
+        Label lblType = new Label(reservation.getTypeReservation());
+        lblType.setFont(Font.font("Arial", FontWeight.BOLD, 16));
+        
+        Label lblClient = new Label("👤 " + reservation.getClient().getNom());
+        lblClient.setStyle("-fx-text-fill: #7f8c8d;");
+        
+        Label lblStatut = new Label(reservation.getStatut().toString());
+        lblStatut.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; " +
+                          "-fx-padding: 5 10; -fx-background-radius: 5;");
+        
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        
+        Label lblMontant = new Label(String.format("%.0f FCFA", reservation.getMontantTotal()));
+        lblMontant.setFont(Font.font("Arial", FontWeight.BOLD, 16));
+        lblMontant.setStyle("-fx-text-fill: #27ae60;");
+        
+        header.getChildren().addAll(lblType, lblClient, lblStatut, spacer, lblMontant);
+        
+        Label lblDetails = new Label(reservation.getDetailsReservation());
+        
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+        Label lblDate = new Label("📅 " + reservation.getDateDebut().format(formatter));
+        
+        card.getChildren().addAll(header, lblDetails, lblDate);
+        
+        return card;
+    }
+    
+    /**
+     * Page des clients
+     */
+    private ScrollPane creerPageClients() {
+        VBox page = new VBox(15);
+        page.setPadding(new Insets(20));
+        
+        Label titre = new Label("👥 Liste des Clients");
+        titre.setFont(Font.font("Arial", FontWeight.BOLD, 24));
+        
+        List<Client> clients = gestionnaireClient.getTousLesClients();
+        
+        if (clients.isEmpty()) {
+            Label lblVide = new Label("Aucun client");
+            lblVide.setStyle("-fx-text-fill: #7f8c8d; -fx-font-size: 16;");
+            page.getChildren().addAll(titre, lblVide);
+        } else {
+            page.getChildren().add(titre);
+            
+            for (Client client : clients) {
+                VBox card = creerCarteClient(client);
+                page.getChildren().add(card);
+            }
+        }
+        
+        ScrollPane scroll = new ScrollPane(page);
+        scroll.setFitToWidth(true);
+        return scroll;
+    }
+    
+    /**
+     * Créer une carte de client
+     */
+    private VBox creerCarteClient(Client client) {
+        VBox card = new VBox(8);
+        card.setPadding(new Insets(15));
+        card.setStyle("-fx-background-color: white; -fx-border-color: #bdc3c7; " +
+                     "-fx-border-radius: 10; -fx-background-radius: 10;");
+        
+        HBox header = new HBox(10);
+        header.setAlignment(Pos.CENTER_LEFT);
+        
+        Label lblNom = new Label("👤 " + client.getNom() + " " + client.getPrenom());
+        lblNom.setFont(Font.font("Arial", FontWeight.BOLD, 16));
+        
+        if (client.estClientFidele()) {
+            Label lblFidele = new Label("⭐ Client Fidèle");
+            lblFidele.setStyle("-fx-background-color: #f39c12; -fx-text-fill: white; " +
+                              "-fx-padding: 3 8; -fx-background-radius: 5; -fx-font-size: 12;");
+            header.getChildren().add(lblFidele);
+        }
+        
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        
+        Label lblReservations = new Label(client.getNombreReservations() + " réservations");
+        lblReservations.setStyle("-fx-text-fill: #7f8c8d;");
+        
+        header.getChildren().addAll(lblNom, spacer, lblReservations);
+        
+        Label lblContact = new Label("📧 " + client.getEmail() + " | 📱 " + client.getTelephone());
+        lblContact.setStyle("-fx-text-fill: #7f8c8d; -fx-font-size: 12;");
+        
+        Label lblDepense = new Label(String.format("💰 Total dépensé: %.0f FCFA", client.getMontantTotalDepense()));
+        lblDepense.setStyle("-fx-text-fill: #27ae60; -fx-font-weight: bold;");
+        
+        card.getChildren().addAll(header, lblContact, lblDepense);
+        
+        return card;
+    }
+    
+    /**
+     * Déconnexion
+     */
+    private void deconnecter() {
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.setTitle("Déconnexion");
+        confirm.setHeaderText("Confirmer la déconnexion");
+        confirm.setContentText("Êtes-vous sûr de vouloir vous déconnecter?");
+        
+        confirm.showAndWait().ifPresent(response -> {
+            if (response == ButtonType.OK) {
+                gestionnaireUtilisateur.seDeconnecter();
+                new LoginInterface(stage, gestionnaireClient, gestionnaireReservation, gestionnaireUtilisateur).afficher();
+            }
+        });
+    }
+    
+    /**
+     * Afficher un message d'erreur
+     */
+    private void afficherErreur(String message) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle("Erreur");
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
+    }
+    
+    /**
+     * Afficher un message de succès
+     */
+    private void afficherSucces(String message) {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle("Succès");
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
+    }
+}
